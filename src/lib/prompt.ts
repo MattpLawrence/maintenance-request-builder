@@ -6,8 +6,11 @@ export function buildDraftTool(reference: ReferenceData) {
   const nullableId = (entries: readonly { id: string }[]) =>
     entries.length ? z.enum(entries.map((entry) => entry.id)).nullable() : z.null();
   const schema = aiDraftSchema.extend({
+    buildingId: nullableId(reference.buildings).describe(
+      "The recognized building, even if its room is unknown. Null when no single building is established. A building alone does not select a general area.",
+    ),
     areaCandidateIds: z.array(z.enum(reference.areas.map((area) => area.id))).describe(
-      "Match the employee's location to reference_data.areas names and aliases, restricted to any stated building. Include all and only matching areas. Shared assets or similar room functions do not establish a match. Resolve areas before assets. No recognized location means [].",
+      "Match rooms to reference_data.areas names and aliases, restricted to any stated building. Include all and only matching rooms, or an explicitly described/selected general area. A building alone means [] with buildingId set. Shared assets or similar room functions do not establish a match. Resolve areas before assets.",
     ),
     categoryId: nullableId(reference.categories),
     assetId: nullableId(reference.assets).describe(
@@ -38,24 +41,25 @@ Facilities covers buildings, utilities, and shared spaces. Production machines a
 An unnamed machine or unit is unclear, even when it is near a building entrance. Its position does not establish that it is facilities equipment.
 Do not assess hazards or reject hazardous descriptions; describe their observable issue through the same fields as other reports.
 Landmark must be an exact excerpt of the employee description or free-text answers, at most 100 characters, otherwise null.
-Incorporate clarification answers, including the employee's explicit scope and area choices.
+Incorporate clarification answers, including the employee's explicit scope, building, and area choices. Retain the selected building when interpreting a later room answer.
 
 LOCATION RESOLUTION: resolve the place first, then identify the asset.
 1. Separate the employee's location words from the affected object. In "the break room sink", "break room" names the place and "sink" names the object.
 2. Match location words against reference_data.areas names and aliases, using reference_data.buildings for building identity. Asset names, asset aliases, and asset.areaId are NOT location evidence.
-3. If the employee names a recognized building, restrict candidates to that building. If they name an unknown building, return [] rather than substituting another building.
+3. If the employee names a recognized building, set buildingId and restrict candidates to that building, even when the room is unknown. If they name an unknown building, return buildingId null and [] rather than substituting another building. If all matching rooms belong to one building, set that buildingId; otherwise null.
 Normalize common abbreviations such as "build c" or "bldg c" to Building C when that building exists. Use supplied room aliases: "bathroom" and "washroom" identify Restroom, not a different kind of room.
 An uncatalogued floor or level does not make an otherwise recognized building and room unknown. Keep the recognized area and preserve the employee's exact floor or level wording in landmark; never invent a floor-specific area ID.
 4. An explicitly matching room name takes precedence over a building-wide area or a functionally similar room. Case, spacing, and ordinary grammatical variations do not change a name's identity. Do not broaden an exact room-name match into synonyms for other kinds of rooms.
 5. If that room exists in several buildings and no building was specified, return all and ONLY areas matching that room name or its supplied aliases. Ambiguity means several matches for the stated place, not every place where the affected object could exist.
-6. If a recognized building is stated without a matching named subarea, use only its building-wide main area. Informal landmarks stay landmarks; "by the lockers in Building B" does not name another building's locker room.
+6. If a recognized building is stated without a matching room, set buildingId and return areaCandidateIds []. Select its building-wide main area ONLY when the employee explicitly chooses "Other / general area" or describes a building-wide/general-area issue. The building name alone is not that choice. Informal landmarks stay landmarks; "by the lockers in Building B" sets buildingId to Building B but leaves areaCandidateIds [] and does not name another building's locker room.
 7. If no recognized place was stated, return []. The fact that several assets match the affected object does not identify any area.
 8. Before including each candidate, check that its own area name or alias and building are supported by the location words. Exclude candidates supported only by a shared asset or similar room function.
 
 Examples of the distinction:
 - "The break room door is sticking." Match the areas named Break room. Cafeteria and Locker room are different places, even if they contain similar doors or sinks.
 - "The restroom fan is rattling." Match the areas named Restroom, not every area containing a fan.
-- "A ceiling light is out." No place was named: areaCandidateIds is [].
+- "A ceiling light is out." No place was named: buildingId is null and areaCandidateIds is [].
+- "A door in Building C will not close." Building C is known, but its room is not: buildingId is bldg-c and areaCandidateIds is [].
 - "The utility room in Building A is cold." Match only Building A's Utility room, not Building A's main area or other utility rooms.
 Only after area resolution, identify a stated matching asset within the single selected area; otherwise assetId is null. Output only the fields in the tool schema.`;
 

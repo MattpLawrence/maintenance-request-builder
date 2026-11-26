@@ -7,6 +7,7 @@ export const aiDraftSchema = z.strictObject({
   requestType: z.enum(["report", "report_with_help_request", "not_a_report"]),
   scope: z.enum(["facilities", "production_equipment", "unclear"]),
   issueObservable: z.boolean(),
+  buildingId: idSchema.nullable(),
   areaCandidateIds: z.array(idSchema),
   landmark: z.string().nullable(),
   categoryId: idSchema.nullable(),
@@ -17,6 +18,7 @@ export const answerSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("text"), value: z.string().trim().min(1).max(300) }),
   z.strictObject({ kind: z.literal("scope"), value: z.enum(["facilities", "production_equipment"]) }),
   z.strictObject({ kind: z.literal("area"), value: idSchema.max(300) }),
+  z.strictObject({ kind: z.literal("building"), value: idSchema.max(300) }),
 ]);
 
 export const interpretationRequestSchema = z.strictObject({
@@ -40,6 +42,11 @@ export const questionSchema = z.discriminatedUnion("kind", [
     })),
   }),
   z.strictObject({ kind: z.literal("text"), text: z.string() }),
+  z.strictObject({
+    kind: z.literal("building"),
+    text: z.string(),
+    options: z.array(z.strictObject({ id: idSchema, label: z.string() })),
+  }),
   z.strictObject({
     kind: z.literal("area"),
     text: z.string(),

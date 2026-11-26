@@ -64,6 +64,18 @@
 - [x] 10.2 Run an accessibility check (keyboard-only walkthrough and an automated scan such as Lighthouse) on entry, clarification, review, receipt, and coordinator screens; verify there are no critical issues
 - [x] 10.3 Run `npm run lint`, `npm test`, and `npm run eval` from a clean setup following the README; verify all pass
 
+## 11. Chat Clarification and Demo Follow-up
+
+The original 34 completed tasks record the previously verified implementation. The following tasks track the revised chat requirements and unfinished approved demo fixes; historical completion does not verify this revision.
+
+- [x] 11.1 Update shared draft, question, and answer contracts, the strict AI tool and prompt, building/area grounding, and evaluation fixtures to retain a nullable recognized building independently of room candidates; verify schema rejection of invalid building IDs and grounding of building/area mismatches with focused tests
+- [x] 11.2 Implement building-first, room-second clarification with candidate narrowing, skipped known information, explicit "Other / general area" selection, deterministic quick replies and unambiguous typed names/aliases, and retained location context for unresolved free text; verify that building-only reports ask for a room and that a building answer resolving a known room goes directly to review
+- [x] 11.3 Replace grouped clarification screens with a visible browser-state chat transcript, typed composer, and compact quick replies for the active question; retain fixed scope/observation messages, length limits, editable review, and explicit confirmation; verify that AI failure retains history and pending replies and Retry does not duplicate messages
+- [x] 11.4 Add focused logic and route tests for missing building/room, already-known locations, same-building room ambiguity, explicit general area, typed aliases, invalid replies, and recovery; assert no model call for recognized answers, and update offline evaluation grading/tests for the revised building and room contract without treating the historical live run as current verification
+- [x] 11.5 Verify the chat flow in a running app using mocked or replayed AI responses for missing and known locations, general area, typed replies, scope/observation, recovery/manual mode, review, and confirmed submission; check keyboard operation, 375 px layout, and accessible announcements without rereading the transcript, and record results
+- [x] 11.6 Complete tests and directly related documentation for the previously approved bathroom/building aliases, general-area display labels with optional detail, and exact @example.com reporter policy while retaining domain-list configuration; refresh seeded aliases without modifying saved requests and verify preservation
+- [x] 11.7 Update demo/setup and verification documentation for the revised flow and evaluation provenance; run relevant tests, lint, type-checking, and production build, and document the user-owned server restart; perform live model validation only within explicit authorization and do not automatically run a paid full evaluation
+
 ## Workflow follow-up
 
 - Archive the change with `openspec archive facilities-assist-mvp` after implementation is reviewed, merging the delta specs into `openspec/specs/`.

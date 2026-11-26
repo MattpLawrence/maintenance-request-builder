@@ -60,3 +60,11 @@ dl { display: grid; gap: .35rem; }
 dt { font-weight: 700; }
 dd { margin: 0 0 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .description-excerpt { overflow-wrap: anywhere; }
+.chat-transcript { display: grid; gap: 1rem; padding: 0; margin: 0; list-style: none; }
+.chat-message { max-width: 90%; padding: .8rem 1rem; border-radius: .8rem; background: #edf2f7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-message.employee { justify-self: end; background: #dbeafe; }
+.chat-message.assistant { justify-self: start; }
+.chat-speaker { display: block; font-size: .8rem; font-weight: 700; color: #334155; margin-bottom: .25rem; }
+.chat-message p { margin: 0; }
+.quick-replies { display: flex; flex-wrap: wrap; gap: .5rem; }
+.quick-replies button { padding: .5rem .75rem; }

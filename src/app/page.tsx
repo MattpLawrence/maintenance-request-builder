@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
 import type { ReferenceData } from "../db/reference-data.ts";
 import {
   interpretationResponseSchema, referenceDataSchema, savedRequestResponseSchema, submissionSchema,
@@ -18,12 +18,20 @@ function FieldError({ field, errors }: { field: string; errors: FieldErrors }) {
     ? <p className="field-error" id={`${field}-error`}>{errors[field].join(" ")}</p> : null;
 }
 
+function submitOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+    event.preventDefault();
+    if (!event.repeat) event.currentTarget.form?.requestSubmit();
+  }
+}
+
 export default function Reporting() {
   const [reference, setReference] = useState<ReferenceData | null>(null);
   const [referenceError, setReferenceError] = useState("");
   const [description, setDescription] = useState("");
   const [answers, setAnswers] = useState<Answer[]>([]);
   const [answerText, setAnswerText] = useState("");
+  const [messages, setMessages] = useState<{ role: "employee" | "assistant"; text: string }[]>([]);
   const [result, setResult] = useState<InterpretationResponse | null>(null);
   const [pending, setPending] = useState<InterpretationRequest | null>(null);
   const [review, setReview] = useState<Submission | null>(null);
@@ -33,6 +41,7 @@ export default function Reporting() {
   const [notice, setNotice] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const reply = useRef<HTMLTextAreaElement>(null);
   const phase = receipt ? "receipt" : review ? "review" : result?.status ?? "entry";
 
   const loadReference = useCallback(async () => {
@@ -47,7 +56,10 @@ export default function Reporting() {
   }, []);
 
   useEffect(() => { void loadReference(); }, [loadReference]);
-  useEffect(() => { heading.current?.focus(); }, [phase, result]);
+  useEffect(() => {
+    if (phase === "clarification") reply.current?.focus();
+    else heading.current?.focus();
+  }, [phase, result]);
 
   async function interpret(input: InterpretationRequest) {
     setPending(input);
@@ -61,8 +73,12 @@ export default function Reporting() {
       if (response.status === "error") {
         setNotice(response.message);
       } else {
+        setAnswerText("");
         setHelpRequested(response.helpRequestNote);
-        setNotice("");
+        setNotice(response.status === "clarification" ? response.question.text : "");
+        if (response.status === "clarification") {
+          setMessages((current) => [...current, { role: "assistant", text: response.question.text }]);
+        }
         if (response.status === "ready") {
           const nextReview = reviewFromInput(input, response.draft);
           setReview(nextReview);
@@ -90,13 +106,18 @@ export default function Reporting() {
       setNotice("Describe the issue before continuing.");
       return;
     }
+    setMessages([{ role: "employee", text: description }]);
     void interpret({ description, answers: [] });
   }
 
   function answer(answer: Answer) {
-    if (!result || result.status === "error") return;
+    if (busy || !result || result.status !== "clarification") return;
     const input = { description, answers: [...answers, answer], draft: result.draft };
-    setAnswerText("");
+    const text = answer.kind === "text" ? answer.value
+      : "options" in result.question
+        ? result.question.options.find((option) => option.id === answer.value)?.label : undefined;
+    if (!text) throw new Error("The reply must match the current question.");
+    setMessages((current) => [...current, { role: "employee", text }]);
     void interpret(input);
   }
 
@@ -137,6 +158,7 @@ export default function Reporting() {
     setDescription("");
     setAnswers([]);
     setAnswerText("");
+    setMessages([]);
     setResult(null);
     setPending(null);
     setReview(null);
@@ -153,13 +175,14 @@ export default function Reporting() {
   const question = result?.status === "clarification" ? result.question : null;
   const excluded = result?.status === "not_a_report" || result?.status === "out_of_scope";
   const title = receipt ? "Request saved" : review ? "Review your request"
-    : question ? question.text : result?.status === "error" ? "Assistance unavailable" : "Report a facilities issue";
+    : question ? "Let's finish your report" : result?.status === "error" ? "Assistance unavailable" : "Report a facilities issue";
 
   return (
     <main>
       <p className="eyebrow">WorkOrder Express / Employee reporting</p>
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
-      <div role="status" aria-live="polite" aria-atomic="true" className="status-message">{notice}</div>
+      <div role="status" aria-live="polite" aria-atomic="true"
+        className={question && notice === question.text ? "sr-only" : "status-message"}>{notice}</div>
       {helpRequested && <p className="info-note">{helpRequestMessage}</p>}
       {!reference && (
         <section className="card">
@@ -247,10 +270,21 @@ export default function Reporting() {
           </fieldset>
         </form>
       )}
+      {reference && !review && !receipt && messages.length > 0 && !excluded && (
+        <section className="card" aria-label="Reporting conversation">
+          <ol className="chat-transcript">
+            {messages.map((message, index) => (
+              <li key={index} className={`chat-message ${message.role}`}>
+                <span className="chat-speaker">{message.role === "employee" ? "You" : "WorkOrder Express"}</span>
+                <p>{message.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
       {reference && !review && !receipt && result?.status === "error" && (
         <section className="card form-stack">
           <p>Your description and clarification answers are still here.</p>
-          <blockquote>{description}</blockquote>
           <div className="button-stack">
             <button type="button" disabled={busy} onClick={() => pending && void interpret(pending)}>Retry assistance</button>
             <button type="button" className="secondary" disabled={busy} onClick={continueManually}>Continue manually</button>
@@ -259,34 +293,42 @@ export default function Reporting() {
       )}
       {reference && !review && !receipt && question && (
         <section className="card">
-          <fieldset disabled={busy} className="form-stack">
-            <legend>{question.text}</legend>
-            {question.kind === "text" ? (
-              <form onSubmit={(event) => {
-                event.preventDefault();
-                if (!answerText.trim()) { setNotice("Tell us what you noticed."); return; }
-                answer({ kind: "text", value: answerText });
-              }}>
-                <label htmlFor="answer">What did you notice?</label>
-                <textarea id="answer" maxLength={300} rows={3} value={answerText}
-                  aria-describedby="answer-count" onChange={(event) => setAnswerText(event.target.value)} />
+          <form onSubmit={(event) => {
+            event.preventDefault();
+            if (!answerText.trim()) { setNotice("Enter a reply or choose a suggested answer."); return; }
+            answer({ kind: "text", value: answerText });
+          }}>
+            <fieldset disabled={busy} className="form-stack">
+              <legend className="sr-only">Reply to the current question</legend>
+              <div>
+                <label htmlFor="answer">Your reply</label>
+                <textarea ref={reply} id="answer" maxLength={300} rows={2} value={answerText}
+                  aria-invalid={!!errors.answers} aria-describedby="answer-count answer-keyboard-hint answers-error"
+                  onKeyDown={submitOnEnter}
+                  onChange={(event) => setAnswerText(event.target.value)} />
                 <p id="answer-count" className="character-count">{300 - answerText.length} characters remaining</p>
-                <button type="submit">Continue</button>
-              </form>
-            ) : question.kind === "scope" ? question.options.map((option) => (
-              <button key={option.id} type="button" className="secondary"
-                onClick={() => answer({ kind: "scope", value: option.id })}>{option.label}</button>
-            )) : reference.buildings.map((building) => {
-              const options = question.options.filter((option) => option.building === building.name);
-              return options.length ? (
-                <div className="form-stack" key={building.id}>
-                  <h2>{building.name}</h2>
-                  {options.map((option) => <button type="button" className="secondary" key={option.id}
-                    onClick={() => answer({ kind: "area", value: option.id })}>{option.label}</button>)}
+                <p id="answer-keyboard-hint" className="character-count">Enter to send. Shift+Enter for a new line.</p>
+                <FieldError field="answers" errors={errors} />
+              </div>
+              {"options" in question && (
+                <div className="quick-replies" role="group" aria-label="Suggested replies">
+                  {question.options.map((option) => (
+                    <button key={option.id} type="button" className="secondary" onClick={() => {
+                      if (question.kind === "scope") {
+                        if (option.id !== "facilities" && option.id !== "production_equipment") {
+                          throw new Error("Unknown scope option.");
+                        }
+                        answer({ kind: "scope", value: option.id });
+                      } else {
+                        answer({ kind: question.kind, value: option.id });
+                      }
+                    }}>{option.label}</button>
+                  ))}
                 </div>
-              ) : null;
-            })}
-          </fieldset>
+              )}
+              <button type="submit">{busy ? "Sending..." : "Send reply"}</button>
+            </fieldset>
+          </form>
         </section>
       )}
       {reference && !review && !receipt && (!result || excluded) && (
@@ -295,11 +337,13 @@ export default function Reporting() {
           <p>Describe the facilities issue in your own words. For example: The restroom faucet in Building B is leaking.</p>
           <label htmlFor="description">What is the issue?</label>
           <textarea id="description" rows={5} maxLength={1_000} value={description} disabled={busy}
-            aria-invalid={!!errors.description} aria-describedby="description-count description-error"
-            onChange={(event) => { setDescription(event.target.value); setAnswers([]); setResult(null); setHelpRequested(false); }} />
+            aria-invalid={!!errors.description} aria-describedby="description-count description-keyboard-hint description-error"
+            onKeyDown={submitOnEnter}
+            onChange={(event) => { setDescription(event.target.value); setAnswers([]); setResult(null); setMessages([]); setHelpRequested(false); }} />
           <p id="description-count" className="character-count">
             {1_000 - description.length} characters remaining{description.length === 1_000 ? " - limit reached" : ""}
           </p>
+          <p id="description-keyboard-hint" className="character-count">Enter to send. Shift+Enter for a new line.</p>
           <FieldError field="description" errors={errors} />
           <button type="submit" disabled={busy}>{busy ? "Preparing..." : "Continue"}</button>
         </form>

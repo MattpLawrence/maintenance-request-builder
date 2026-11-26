@@ -29,6 +29,7 @@ it("builds a delimited grounded prompt without reporter metadata", () => {
 it("constrains tool identifiers to the supplied reference data before model output", () => {
   const tool = buildDraftTool(reference);
   expect(tool.function.parameters.properties).toMatchObject({
+    buildingId: { anyOf: [{ enum: ["bldg-b"] }, { type: "null" }] },
     areaCandidateIds: { items: { enum: ["area-b-restroom"] } },
     categoryId: { anyOf: [{ enum: ["plumbing"] }, { type: "null" }] },
     assetId: { anyOf: [{ enum: ["asset-b-restroom-faucet"] }, { type: "null" }] },

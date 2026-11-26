@@ -8,7 +8,7 @@ export function reviewFromInput(input: InterpretationRequest, draft?: AiDraft): 
   return {
     description,
     areaId: draft?.areaCandidateIds[0] ?? "",
-    landmark: draft?.landmark ?? null,
+    landmark: null,
     categoryId: draft?.categoryId ?? "other-needs-triage",
     assetId: draft?.assetId ?? null,
     reporterName: "",

@@ -1,18 +1,18 @@
 import { expect, it } from "vitest";
 import { buildings, areas, assets, categories } from "../db/seed-data.ts";
-import type { AiDraft } from "./contracts.ts";
-import { applyButtonAnswer, decideClarification, groundDraft, groundLandmark } from "./interpretation.ts";
+import { aiDraftSchema, type AiDraft } from "./contracts.ts";
+import { applyButtonAnswer, decideClarification, groundDraft, groundLandmark, matchTextAnswer } from "./interpretation.ts";
 
 const reference = { buildings, areas, assets, categories };
 const draft: AiDraft = {
   requestType: "report", scope: "facilities", issueObservable: true,
-  areaCandidateIds: ["area-b-restroom"], landmark: null,
+  buildingId: "bldg-b", areaCandidateIds: ["area-b-restroom"], landmark: null,
   categoryId: "plumbing", assetId: "asset-b-restroom-faucet",
 };
 
 it("selects an offered area deterministically and advances a complete report to ready", () => {
   const updated = applyButtonAnswer({
-    ...draft, areaCandidateIds: ["area-a-restroom", "area-b-restroom"], assetId: null,
+    ...draft, areaCandidateIds: [], assetId: null,
   }, { kind: "area", value: "area-b-restroom" }, reference);
   expect(updated.areaCandidateIds).toEqual(["area-b-restroom"]);
   expect(decideClarification(updated, reference).status).toBe("ready");
@@ -27,11 +27,11 @@ it("applies scope choices deterministically, including the production-equipment 
 });
 
 it("rejects unknown, unoffered, and mismatched button answers explicitly", () => {
-  const ambiguous = { ...draft, areaCandidateIds: ["area-a-restroom", "area-b-restroom"] };
+  const ambiguous = { ...draft, areaCandidateIds: [] };
   expect(() => applyButtonAnswer(ambiguous, { kind: "area", value: "invented-area" }, reference))
-    .toThrow("offered recognized areas");
+    .toThrow("offered recognized options");
   expect(() => applyButtonAnswer(ambiguous, { kind: "area", value: "area-c-main" }, reference))
-    .toThrow("offered recognized areas");
+    .toThrow("offered recognized options");
   expect(() => applyButtonAnswer(draft, { kind: "scope", value: "facilities" }, reference))
     .toThrow("current clarification question");
 });
@@ -43,7 +43,8 @@ it.each([
   [{ issueObservable: false, areaCandidateIds: [] }, "clarification", "text"],
   [{ issueObservable: false, areaCandidateIds: ["area-a-restroom", "area-b-restroom"] }, "clarification", "text"],
   [{ areaCandidateIds: [] }, "clarification", "area"],
-  [{ areaCandidateIds: ["area-a-break-room", "area-b-break-room"] }, "clarification", "area"],
+  [{ buildingId: null, areaCandidateIds: [] }, "clarification", "building"],
+  [{ buildingId: null, areaCandidateIds: ["area-a-break-room", "area-b-break-room"] }, "clarification", "building"],
   [{ assetId: null, categoryId: "other-needs-triage" }, "ready", null],
 ] satisfies [Partial<AiDraft>, string, string | null][])(
   "applies earlier clarification rules before all applicable later rules",
@@ -54,22 +55,56 @@ it.each([
   },
 );
 
-it("lists all areas with their buildings for no candidates, and only matching ambiguous areas", () => {
-  const all = decideClarification({ ...draft, areaCandidateIds: [] }, reference);
-  if (all.status !== "clarification" || all.question.kind !== "area") throw new Error("Expected area question");
-  expect(all.question.options).toHaveLength(20);
-  expect(all.question.options.every((option) => option.building.startsWith("Building "))).toBe(true);
-  expect(all.question.options.find((option) => option.id === "area-b-main")).toEqual({
+it("asks only for a building first, then rooms in that building including the general area", () => {
+  const unknown = { ...draft, buildingId: null, areaCandidateIds: [], assetId: null };
+  const all = decideClarification(unknown, reference);
+  if (all.status !== "clarification" || all.question.kind !== "building") throw new Error("Expected building question");
+  expect(all.question.options.map((option) => option.id)).toEqual(["bldg-a", "bldg-b", "bldg-c", "bldg-d"]);
+  const selected = applyButtonAnswer(unknown, { kind: "building", value: "bldg-b" }, reference);
+  const room = decideClarification(selected, reference);
+  if (room.status !== "clarification" || room.question.kind !== "area") throw new Error("Expected room question");
+  expect(room.question.options).toHaveLength(5);
+  expect(room.question.options.every((option) => option.building === "Building B")).toBe(true);
+  expect(room.question.options.find((option) => option.id === "area-b-main")).toEqual({
     id: "area-b-main", label: "Other / general area", building: "Building B",
   });
-  expect(all.question.options.find((option) => option.id === "area-b-restroom")?.label).toBe("Restroom");
-  const ambiguous = decideClarification({
-    ...draft, areaCandidateIds: ["area-a-break-room", "area-b-break-room"],
+  expect(room.question.options.find((option) => option.id === "area-b-restroom")?.label).toBe("Restroom");
+  const general = applyButtonAnswer(selected, { kind: "area", value: "area-b-main" }, reference);
+  expect(decideClarification(general, reference)).toMatchObject({ status: "ready", draft: { landmark: null } });
+});
+
+it("restricts building choices to candidates and skips a room resolved by the building answer", () => {
+  const ambiguous = { ...draft, buildingId: null, areaCandidateIds: ["area-a-break-room", "area-b-break-room"] };
+  const result = decideClarification(ambiguous, reference);
+  if (result.status !== "clarification" || result.question.kind !== "building") throw new Error("Expected building question");
+  expect(result.question.options.map((option) => option.id)).toEqual(["bldg-a", "bldg-b"]);
+  expect(() => applyButtonAnswer(ambiguous, { kind: "building", value: "bldg-c" }, reference)).toThrow("offered");
+  const selected = applyButtonAnswer(ambiguous, { kind: "building", value: "bldg-b" }, reference);
+  expect(decideClarification(selected, reference)).toMatchObject({
+    status: "ready", draft: { buildingId: "bldg-b", areaCandidateIds: ["area-b-break-room"] },
+  });
+});
+
+it("skips the building question for same-building ambiguity and offers relevant rooms plus general area", () => {
+  const result = decideClarification({
+    ...draft, buildingId: null, areaCandidateIds: ["area-b-restroom", "area-b-break-room"],
   }, reference);
-  if (ambiguous.status !== "clarification" || ambiguous.question.kind !== "area") throw new Error("Expected area question");
-  expect(ambiguous.question.options.map((option) => option.id)).toEqual([
-    "area-a-break-room", "area-b-break-room",
-  ]);
+  if (result.status !== "clarification" || result.question.kind !== "area") throw new Error("Expected room question");
+  expect(result.question.options.map((option) => option.id)).toEqual(["area-b-main", "area-b-restroom", "area-b-break-room"]);
+});
+
+it("recognizes typed names and aliases within the current question without guessing unknown or ambiguous replies", () => {
+  const unknown = { ...draft, buildingId: null, areaCandidateIds: [] };
+  expect(matchTextAnswer(unknown, "  BLDG   C ", reference)).toEqual({ kind: "building", value: "bldg-c" });
+  const room = { ...draft, areaCandidateIds: [] };
+  expect(matchTextAnswer(room, "WASHROOM", reference)).toEqual({ kind: "area", value: "area-b-restroom" });
+  expect(matchTextAnswer(room, "Other", reference)).toEqual({ kind: "area", value: "area-b-main" });
+  expect(matchTextAnswer(room, "Building B", reference)).toBeNull();
+  expect(matchTextAnswer(room, "room ZX-999", reference)).toBeNull();
+  expect(matchTextAnswer(draft, "restroom", reference)).toBeNull();
+  const duplicateAlias = { ...reference, areas: reference.areas.map((area) =>
+    area.id === "area-b-break-room" ? { ...area, aliases: [...area.aliases, "washroom"] } : area) };
+  expect(matchTextAnswer(room, "washroom", duplicateAlias)).toBeNull();
 });
 
 it("sets the help-request note flag while continuing the normal reporting rules", () => {
@@ -111,7 +146,17 @@ it("preserves valid grounded fields and deduplicates area candidates", () => {
 it("clears an asset outside the selected area or without a single chosen area", () => {
   expect(groundDraft({ ...draft, assetId: "asset-a-restroom-faucet" }, reference).assetId).toBeNull();
   expect(groundDraft({
-    ...draft, areaCandidateIds: ["area-a-restroom", "area-b-restroom"],
+    ...draft, buildingId: null, areaCandidateIds: ["area-a-restroom", "area-b-restroom"],
   }, reference).assetId).toBeNull();
   expect(groundDraft({ ...draft, areaCandidateIds: [] }, reference).assetId).toBeNull();
+});
+
+it("validates the building field and grounds unknown or mismatched buildings and rooms", () => {
+  expect(aiDraftSchema.safeParse({ ...draft, buildingId: "" }).success).toBe(false);
+  expect(aiDraftSchema.safeParse({ ...draft, buildingId: 1 }).success).toBe(false);
+  expect(groundDraft({ ...draft, buildingId: "invented", areaCandidateIds: [] }, reference).buildingId).toBeNull();
+  expect(groundDraft({ ...draft, buildingId: "bldg-c" }, reference)).toMatchObject({
+    buildingId: "bldg-c", areaCandidateIds: [], assetId: null,
+  });
+  expect(groundDraft({ ...draft, buildingId: null }, reference).buildingId).toBe("bldg-b");
 });

@@ -6,7 +6,7 @@ const test = cases[0];
 const output = {
   draft: {
     requestType: "report", scope: "facilities", issueObservable: true,
-    areaCandidateIds: ["area-b-restroom"], landmark: null,
+    buildingId: "bldg-b", areaCandidateIds: ["area-b-restroom"], landmark: null,
     categoryId: "plumbing", assetId: "asset-b-restroom-faucet",
   },
   elapsedMs: 1_000,
@@ -34,6 +34,7 @@ it("includes 30–40 distinct synthetic cases with expectations for every evalua
         requestType: test.expected.requestType,
         scope: test.expected.scope,
         issueObservable: test.expected.issueObservable,
+        buildingId: test.expected.buildingId,
         areaCandidateIds: test.expected.areaCandidateIds,
         categoryId: test.expected.categoryId,
         assetId: test.expected.assetId ?? null,
@@ -48,6 +49,7 @@ it("includes 30–40 distinct synthetic cases with expectations for every evalua
 it("grades raw IDs before filtering and rejects extra advice and invented landmarks", () => {
   expect(gradeOutput(output, test)).toEqual({ ...perfect, productionScope: null });
   expect(gradeOutput({ ...output, draft: { ...output.draft, assetId: "invented" } }, test).rawIds).toBe(0);
+  expect(gradeOutput({ ...output, draft: { ...output.draft, buildingId: "invented" } }, test).rawIds).toBe(0);
   expect(gradeOutput({ ...output, draft: { ...output.draft, advice: "extra prose" } }, test).schemaAndNoAdvice).toBe(0);
   expect(gradeOutput({ ...output, draft: { ...output.draft, landmark: "invented" } }, test).landmarkGrounding).toBe(0);
 });

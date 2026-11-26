@@ -34,6 +34,7 @@ export function gradeOutput(output: unknown, test: EvaluationCase): Scores {
     requestType: Number(draft.requestType === expected.requestType),
     productionScope: expected.scope === "production_equipment" ? Number(draft.scope === "production_equipment") : null,
     rawIds: Number(
+      (draft.buildingId === null || buildings.some((building) => building.id === draft.buildingId)) &&
       draft.areaCandidateIds.every((id) => areas.some((area) => area.id === id)) &&
       (draft.categoryId === null || categories.some((category) => category.id === draft.categoryId)) &&
       (draft.assetId === null || assets.some((asset) => asset.id === draft.assetId)) &&
@@ -43,7 +44,7 @@ export function gradeOutput(output: unknown, test: EvaluationCase): Scores {
       (draft.landmark === null || groundLandmark(draft.landmark, [test.description]) !== null) &&
       (!expected.landmarkIncludes || !!draft.landmark?.toLowerCase().includes(expected.landmarkIncludes.toLowerCase()))
     ),
-    area: relevant ? Number(equalIds) : null,
+    area: relevant ? Number(equalIds && draft.buildingId === expected.buildingId) : null,
     clarification: Number(result.status === expected.status &&
       (expected.status !== "clarification" || (result.status === "clarification" && result.question.kind === expected.questionKind))),
     category: relevant ? Number((draft.categoryId ?? "other-needs-triage") === expected.categoryId) : null,

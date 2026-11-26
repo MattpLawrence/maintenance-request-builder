@@ -10,6 +10,8 @@ Lets frontline employees report a facilities maintenance issue in plain English,
 
 The application SHALL let an employee start a report by typing a free-form description of the issue. A non-blank description MUST be provided before the application continues.
 
+In the initial description and clarification reply boxes, Enter SHALL submit the current message and Shift+Enter SHALL insert a new line. Enter used during text composition MUST NOT submit. The review description SHALL retain normal multiline editing without submitting on Enter.
+
 #### Scenario: Description entered
 - **WHEN** an employee enters a description and continues
 - **THEN** the application processes the description into a draft request
@@ -144,11 +146,11 @@ Before submission, the application SHALL show a review screen with the descripti
 
 ### Requirement: Optional landmark
 
-The review screen SHALL include an optional free-text landmark field describing where within the area the issue is located. A landmark drawn from the employee's description SHALL be prefilled.
+The review screen SHALL include an optional free-text landmark field describing where within the area the issue is located. The field SHALL start blank, even when interpretation extracts a landmark. The employee MAY enter a landmark manually.
 
 #### Scenario: Landmark mentioned in description
 - **WHEN** the description says "by the lockers in Building B" and the employee selects "Other / general area" when asked for the room
-- **THEN** the review screen shows Building B's general area and "by the lockers" as the landmark
+- **THEN** the review screen shows Building B's general area with a blank landmark field, retaining "by the lockers" in the description
 
 #### Scenario: No landmark provided
 - **WHEN** the employee leaves the landmark blank

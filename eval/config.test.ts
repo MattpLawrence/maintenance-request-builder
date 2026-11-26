@@ -23,7 +23,7 @@ it("runs Promptfoo assertions through the shared interpreter without live calls"
   const { evaluate } = await import("promptfoo");
   vi.mocked(interpretWithAi).mockResolvedValueOnce({
     requestType: "report", scope: "facilities", issueObservable: true,
-    areaCandidateIds: ["area-b-restroom"], landmark: null,
+    buildingId: "bldg-b", areaCandidateIds: ["area-b-restroom"], landmark: null,
     categoryId: "plumbing", assetId: null,
   });
   const record = await evaluate(evaluationConfig(cases.slice(0, 1)), {

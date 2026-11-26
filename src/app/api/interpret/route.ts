@@ -5,7 +5,7 @@ import { loadConfig } from "../../../lib/config.ts";
 import { invalidInput, readJson } from "../../../lib/http.ts";
 import { interpretationRequestSchema, interpretationResponseSchema } from "../../../lib/contracts.ts";
 import {
-  applyButtonAnswer, decideClarification, groundDraft, groundLandmark, InvalidAnswerError,
+  applyButtonAnswer, decideClarification, groundDraft, groundLandmark, InvalidAnswerError, matchTextAnswer,
 } from "../../../lib/interpretation.ts";
 import { toFieldErrors } from "../../../lib/validation.ts";
 
@@ -24,12 +24,17 @@ export async function POST(request: Request) {
   try {
     const reference = loadReferenceData(db);
     const latest = input.answers.at(-1);
+    const recognized = latest?.kind === "text" && input.draft
+      ? matchTextAnswer(input.draft, latest.value, reference) : latest;
     let draft;
-    if (latest && latest.kind !== "text") {
+    if (recognized && recognized.kind !== "text") {
       if (!input.draft) throw new InvalidAnswerError("A draft is required for a button answer.");
-      draft = applyButtonAnswer(input.draft, latest, reference);
+      draft = applyButtonAnswer(input.draft, recognized, reference);
     } else {
-      draft = await interpretWithAi(input, reference, config);
+      draft = groundDraft(await interpretWithAi(input, reference, config), reference);
+      if (input.draft && latest) {
+        draft.buildingId ??= groundDraft(input.draft, reference).buildingId;
+      }
     }
     draft = groundDraft(draft, reference);
     draft.landmark = groundLandmark(draft.landmark, [

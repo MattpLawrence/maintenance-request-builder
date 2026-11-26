@@ -3,7 +3,76 @@
   "environment": "Isolated seeded SQLite database and running Next.js app at 127.0.0.1:3131",
   "method": "Browser UI, actual HTTP routes and SQLite; synthetic OpenAI-compatible server on loopback. Live model findings are recorded separately and override mocked successes where behavior is known to fail.",
   "paidCallsThisContinuation": { "fullSuite": 36, "individualRetries": 5, "retryLimit": 5 },
-  "status": "All verification requirements passed with gpt-4.1. The historical failed runs below are retained for comparison.",
+  "status": "Original MVP live-model evidence is historical. The chat revision is verified separately below; it does not inherit the original full-suite model score.",
+  "chatRevision": {
+    "date": "2026-11-26",
+    "method": "Running Next.js app on localhost:3131, isolated seeded SQLite, actual interpretation/request routes and SDK, synthetic OpenAI-compatible provider on loopback:3132. No paid model calls for these browser checks.",
+    "passed": true,
+    "configuredDemoSeedRefresh": {
+      "requestCount": 1,
+      "savedRequestsUnchanged": true,
+      "bathroomAndBuildingAliasesRefreshed": true
+    },
+    "offlineValidation": {
+      "testFiles": 13,
+      "testsPassed": 104,
+      "lint": true,
+      "typecheck": true,
+      "productionBuild": true,
+      "productionBrowserSmoke": {
+        "passed": true,
+        "flow": "Building C quick reply, room question, explicit general area, editable review, keyboard confirmation, saved receipt.",
+        "syntheticAiCalls": 1,
+        "additionalCallsForBuildingAndRoomReplies": 0,
+        "axeViolations": 0,
+        "horizontalOverflow": false,
+        "questionAnnouncementVisuallyHidden": true,
+        "duplicateQuestionBanner": false
+      },
+      "cleanup": "Temporary fixture and app servers stopped; user demo server was not listening before the build and remains for the user to restart."
+    },
+    "focusedLiveCheck": {
+      "model": "gpt-4.1",
+      "case": "bathroom-door-abbreviated-building",
+      "promptHash": "5d7ca2053ee2f85fea6a86cf0fe806891bc4537c693cc511c669a0c5f2ed5bcc",
+      "calls": 1,
+      "retries": 0,
+      "elapsedMs": 2027.6414,
+      "buildingId": "bldg-c",
+      "areaCandidateIds": ["area-c-restroom"],
+      "categoryId": "doors-access",
+      "assetId": null,
+      "landmark": "bathroom door that will not close on floor 4",
+      "passed": true,
+      "report": "../eval-results/focused.json",
+      "scope": "One targeted regression using the remaining authorized location-check call. No current 39-case live full-suite claim."
+    },
+    "scenarios": [
+      { "scenario": "Missing building and room", "evidence": "Four building quick replies, then only five Building C areas; initial report and all questions/replies remained visible." },
+      { "scenario": "Typed names and aliases", "evidence": "Typed bldg c and washroom resolved to area-c-restroom; route tests assert no AI call for recognized typed replies." },
+      { "scenario": "Building known but room missing", "evidence": "Building C door report asked only for the room, never the building." },
+      { "scenario": "Building reply resolves room", "evidence": "Break-room report offered Buildings A/B only; Tab traversal and Enter on Building B opened review with area-b-break-room without a room question." },
+      { "scenario": "Fully specified location", "evidence": "Bathroom/build-c/floor-4 report opened review directly with area-c-restroom and grounded floor 4 landmark using synthetic output." },
+      { "scenario": "Same-building room ambiguity", "evidence": "Only Other / general area, Restroom, and Break room offered in Building B; no building question." },
+      { "scenario": "Explicit general area", "evidence": "Keyboard general-area selection saved area-c-main with null landmark through actual request API and SQLite." },
+      { "scenario": "Scope and observation", "evidence": "Fixed questions appeared as chat messages; typed facilities resolved deterministically, observation answer went through synthetic AI and was preserved in review." },
+      { "scenario": "Retry recovery", "evidence": "Synthetic provider HTTP 500 preserved all history and pending text. Retry continued in Building C; the employee's pending reply occurred exactly once in the transcript." },
+      { "scenario": "Manual recovery", "evidence": "Failure after observation reply retained original description and typed answer; manual review had no area and other-needs-triage." },
+      { "scenario": "Limits and blank replies", "evidence": "Blank description and reply showed messages; browser inputs retained at most 1000 and 300 characters respectively." },
+      { "scenario": "Review and confirmation", "evidence": "Zero saved requests before explicit confirmation; three synthetic requests subsequently saved and read back with reviewed room/general-area values, including keyboard confirmation in the production build." },
+      { "scenario": "Reporter policy", "evidence": "Actual server rejected demo@plant.example.com with field errors and accepted a plus-address at uppercase EXAMPLE.COM." },
+      { "scenario": "Coordinator general-area labels", "evidence": "Actual coordinator list and request detail displayed Building C / Other / general area for the saved general-area request." }
+    ],
+    "accessibility": {
+      "viewport": "375x812",
+      "axeViolationCount": 0,
+      "states": ["entry", "building", "room", "scope", "observation", "AI failure", "review", "receipt", "coordinator list", "coordinator detail"],
+      "keyboard": "Tab traversal, Enter on quick replies, typed replies, and explicit confirmation verified.",
+      "announcements": "New question uses a separate atomic polite status region; the transcript is not a live region. Reply focus followed each question.",
+      "horizontalOverflow": false,
+      "screenReaderProductTested": false
+    }
+  },
   "finalValidation": {
     "model": "gpt-4.1",
     "promptHash": "7dfd2592039291fce3834c1354876f05b0bc40679e8305d07ce9a6b2e4d24e8d",

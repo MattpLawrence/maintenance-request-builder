@@ -19,3 +19,15 @@ it("opens manual review with no selected area or asset and a triage category", (
     description: "The faucet is leaking.", areaId: "", categoryId: "other-needs-triage", assetId: null,
   });
 });
+
+it("leaves the landmark blank even when AI supplies a grounded excerpt", () => {
+  const description = "The Building B restroom faucet is leaking by the lockers.";
+  expect(reviewFromInput({ description, answers: [] }, {
+    requestType: "report", scope: "facilities", issueObservable: true,
+    buildingId: "bldg-b", areaCandidateIds: ["area-b-restroom"],
+    landmark: "by the lockers", categoryId: "plumbing", assetId: "asset-b-restroom-faucet",
+  })).toMatchObject({
+    description, areaId: "area-b-restroom", landmark: null,
+    categoryId: "plumbing", assetId: "asset-b-restroom-faucet",
+  });
+});

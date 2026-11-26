@@ -27,7 +27,7 @@ const input = { description: "The restroom faucet in Building B is leaking.", an
 const config = { OPENAI_API_KEY: "synthetic-test-key", OPENAI_MODEL: "gpt-4.1-mini" };
 const draft = {
   requestType: "report", scope: "facilities", issueObservable: true,
-  areaCandidateIds: ["area-b-restroom"], landmark: null,
+  buildingId: "bldg-b", areaCandidateIds: ["area-b-restroom"], landmark: null,
   categoryId: "plumbing", assetId: "asset-b-restroom-faucet",
 };
 
